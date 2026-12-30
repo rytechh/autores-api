@@ -1,6 +1,7 @@
 package com.rytechh.autoresapi.infrastructure.security;
 
-import com.rytechh.autoresapi.infrastructure.*;
+import com.rytechh.autoresapi.infrastructure.entity.UserAccount;
+import com.rytechh.autoresapi.infrastructure.repository.UserRepository;
 import org.springframework.security.core.userdetails.*;
 import org.springframework.stereotype.Service;
 

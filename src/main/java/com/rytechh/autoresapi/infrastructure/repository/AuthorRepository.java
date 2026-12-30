@@ -1,4 +1,6 @@
-package com.rytechh.autoresapi.infrastructure;
+package com.rytechh.autoresapi.infrastructure.repository;
+
+import com.rytechh.autoresapi.infrastructure.entity.Author;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 

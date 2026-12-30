@@ -1,12 +1,15 @@
 package com.rytechh.autoresapi.business;
 
-import com.rytechh.autoresapi.infrastructure.*;
+import com.rytechh.autoresapi.infrastructure.entity.Author;
+import com.rytechh.autoresapi.infrastructure.repository.AuthorRepository;
+import com.rytechh.autoresapi.infrastructure.repository.WorkRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.rytechh.autoresapi.business.dto.in.AuthorRequest;
 import com.rytechh.autoresapi.business.dto.out.AuthorResponse;
 import com.rytechh.autoresapi.business.converter.AuthorConverter;
 import com.rytechh.autoresapi.infrastructure.exceptions.*;
+
 import java.util.*;
 
 @Service
@@ -28,7 +31,8 @@ public class AuthorService {
     }
 
     public AuthorResponse get(Long id) {
-        return converter.toResponse(find(id));
+        Author author = find(id);
+        return converter.toResponse(author);
     }
 
     public List<AuthorResponse> list() {

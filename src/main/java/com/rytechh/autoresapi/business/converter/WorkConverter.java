@@ -2,7 +2,8 @@ package com.rytechh.autoresapi.business.converter;
 
 import com.rytechh.autoresapi.business.dto.in.WorkRequest;
 import com.rytechh.autoresapi.business.dto.out.WorkResponse;
-import com.rytechh.autoresapi.infrastructure.*;
+import com.rytechh.autoresapi.infrastructure.entity.Author;
+import com.rytechh.autoresapi.infrastructure.entity.Work;
 import org.mapstruct.*;
 import java.util.List;
 

@@ -1,4 +1,4 @@
-package com.rytechh.autoresapi.infrastructure;
+package com.rytechh.autoresapi.infrastructure.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDate;

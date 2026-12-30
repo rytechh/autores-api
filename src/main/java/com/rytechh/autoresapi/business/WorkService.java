@@ -1,6 +1,9 @@
 package com.rytechh.autoresapi.business;
 
-import com.rytechh.autoresapi.infrastructure.*;
+import com.rytechh.autoresapi.infrastructure.entity.Author;
+import com.rytechh.autoresapi.infrastructure.repository.AuthorRepository;
+import com.rytechh.autoresapi.infrastructure.entity.Work;
+import com.rytechh.autoresapi.infrastructure.repository.WorkRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.rytechh.autoresapi.business.dto.in.WorkRequest;
