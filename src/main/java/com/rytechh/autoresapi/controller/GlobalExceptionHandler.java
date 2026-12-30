@@ -1,5 +1,6 @@
 package com.rytechh.autoresapi.controller;
 
+import com.rytechh.autoresapi.infrastructure.exceptions.*;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -7,7 +8,17 @@ import org.springframework.web.bind.annotation.*;
 import static org.springframework.http.HttpStatus.*;
 
 @RestControllerAdvice
-class ApiErrors {
+class GlobalExceptionHandler {
+    @ExceptionHandler(UnauthorizedException.class)
+    ProblemDetail unauthorized(UnauthorizedException ex) {
+        return ProblemDetail.forStatusAndDetail(UNAUTHORIZED, ex.getMessage());
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    ProblemDetail conflict(ConflictException ex) {
+        return ProblemDetail.forStatusAndDetail(CONFLICT, ex.getMessage());
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     ProblemDetail conflict() {
         return ProblemDetail.forStatusAndDetail(CONFLICT, "Duplicate email or CPF, or conflicting relationship");
@@ -15,7 +26,7 @@ class ApiErrors {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ProblemDetail invalid(MethodArgumentNotValidException error) {
-        var problem = ProblemDetail.forStatusAndDetail(BAD_REQUEST, "Invalid request");
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(BAD_REQUEST, "Invalid request");
         problem.setProperty("errors", error.getFieldErrors().stream()
                 .map(field -> field.getField() + ": " + field.getDefaultMessage()).toList());
         return problem;
