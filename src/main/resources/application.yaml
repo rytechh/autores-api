@@ -1,3 +1,5 @@
 spring:
   application:
     name: autores-api
+  jpa:
+    open-in-view: false

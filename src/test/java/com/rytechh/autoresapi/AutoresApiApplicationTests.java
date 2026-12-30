@@ -1,13 +1,16 @@
 package com.rytechh.autoresapi;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.SpringApplication;
 
-@SpringBootTest
+
 class AutoresApiApplicationTests {
 
     @Test
     void contextLoads() {
+        try (var context = SpringApplication.run(AutoresApiApplication.class, "--server.port=0")) {
+            org.junit.jupiter.api.Assertions.assertTrue(context.isActive());
+        }
     }
 
 }
