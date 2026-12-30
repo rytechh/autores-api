@@ -4,19 +4,33 @@ API REST em Java 21 e Spring Boot 4.2.1. A camada `controller` recebe HTTP e val
 
 ## Execução local
 
-No IntelliJ, configure o SDK 21 e defina a variável de ambiente `API_PASSWORD` na configuração de execução de `AutoresApiApplication`. Use uma senha privada de até 72 caracteres. Evite salvar a senha em arquivos versionados.
+No IntelliJ, configure o SDK 21, recarregue o Maven e execute `AutoresApiApplication`. O Maven gera as implementações dos conversores MapStruct durante a compilação. Se a IDE não as encontrar, habilite o processamento de anotações.
 
-No PowerShell, com a variável definida, execute `.\mvnw.cmd spring-boot:run`. No Linux ou macOS, use `sh mvnw spring-boot:run`.
+No PowerShell, execute `.\mvnw.cmd spring-boot:run`. No Linux ou macOS, use `sh mvnw spring-boot:run`.
 
-O H2 em memória começa vazio. Cada reinício remove os dados e invalida os tokens porque a aplicação gera uma nova chave de assinatura. Há uma única conta administrativa para o desafio. Para uso fora do ambiente local, configure HTTPS.
+O H2 em memória começa vazio. Cada reinício remove usuários, autores e obras e invalida os tokens. Use HTTPS fora do ambiente local.
+
+## Cadastro e login
+
+Envie `POST /api/auth/register` com nome, e-mail único e senha de 8 a 128 caracteres. O cadastro retorna 201 com `id`, `name` e `email`. E-mails são normalizados para minúsculas. Duplicatas retornam 409. A aplicação armazena um hash PBKDF2 da senha.
+
+```json
+{"name":"Ana","email":"ana@example.org","password":"exemplo-local-123"}
+```
+
+Para entrar, envie `email` e `password` para `POST /api/auth/login`. O login por usuário fixo foi removido. Todos os usuários autenticados podem consultar e modificar o mesmo catálogo.
 
 ## Exemplo no PowerShell
 
-Em outro terminal com a mesma variável definida, execute os comandos abaixo com a base vazia.
+Com a aplicação em execução, abra outro terminal. Se a conta já existir, pule a chamada de cadastro.
 
 ```powershell
 $api = 'http://localhost:8080/api'
-$login = @{username='admin'; password=$env:API_PASSWORD} | ConvertTo-Json
+$credential = Get-Credential -UserName 'ana@example.org' -Message 'Informe uma senha de 8 a 128 caracteres'
+$data = @{email=$credential.UserName; password=$credential.GetNetworkCredential().Password}
+$login = $data | ConvertTo-Json
+$data.name = 'Ana'
+Invoke-RestMethod "$api/auth/register" -Method Post -ContentType application/json -Body ($data | ConvertTo-Json)
 $token = Invoke-RestMethod "$api/auth/login" -Method Post -ContentType application/json -Body $login
 $headers = @{Authorization="Bearer $($token.accessToken)"}
 $author = '{"name":"Ana","country":"Chile","birthDate":"1985-07-03"}'
@@ -28,7 +42,7 @@ Invoke-RestMethod "$api/works" -Headers $headers
 
 ## Contrato HTTP
 
-`POST /api/auth/login` retorna `accessToken` válido por uma hora. Envie `Authorization: Bearer <token>` nas demais rotas.
+`POST /api/auth/login` retorna `accessToken` válido por uma hora. Envie `Authorization: Bearer <token>` nas rotas do catálogo.
 
 | Operação | Autores | Obras | Sucesso |
 | --- | --- | --- | --- |
