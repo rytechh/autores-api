@@ -1,48 +1,103 @@
 # Autores e obras
 
-API REST em Java 21 e Spring Boot 4.2.1. A camada `controller` recebe HTTP e valida as entradas, `business` coordena regras e transações e `infrastructure` contém entidades, repositórios JPA e configuração de segurança.
+API REST para manter um catálogo de obras e seus autores. Uma obra pode ter vários autores, e cada autor pode participar de várias obras. Uma fotografia em exposição, por exemplo, pode entrar no catálogo mesmo sem data de publicação.
 
-## Execução local
+O usuário é quem acessa o sistema. O autor é quem assina uma obra. Criar uma conta dá acesso ao catálogo compartilhado e não cria um autor.
 
-No IntelliJ, configure o SDK 21, recarregue o Maven e execute `AutoresApiApplication`. O Maven gera as implementações dos conversores MapStruct durante a compilação. Se a IDE não as encontrar, habilite o processamento de anotações.
+## Como executar
 
-No PowerShell, execute `.\mvnw.cmd spring-boot:run`. No Linux ou macOS, use `sh mvnw spring-boot:run`.
+Com o JDK 21 instalado, abra o projeto no IntelliJ, recarregue o Maven e execute `AutoresApiApplication`. Pelo terminal, use o Maven Wrapper na raiz do projeto.
 
-O H2 em memória começa vazio. Cada reinício remove usuários, autores e obras e invalida os tokens. Use HTTPS fora do ambiente local.
+| Ambiente | Iniciar a API | Rodar os testes |
+| --- | --- | --- |
+| Windows (PowerShell) | `.\mvnw.cmd spring-boot:run` | `.\mvnw.cmd test` |
+| Linux ou macOS | `sh mvnw spring-boot:run` | `sh mvnw test` |
 
-## Cadastro e login
+A API atende em `http://localhost:8080`. O Spring Boot 4 usa Spring Data JPA e um banco H2 em memória. **Ao reiniciar a aplicação, o catálogo e as contas são apagados e os tokens deixam de valer.**
 
-Envie `POST /api/auth/register` com nome, e-mail único e senha de 8 a 128 caracteres. O cadastro retorna 201 com `id`, `name` e `email`. E-mails são normalizados para minúsculas. Duplicatas retornam 409. A aplicação armazena um hash PBKDF2 da senha.
+## Da primeira conta à primeira obra
+
+Os exemplos usam caminhos relativos a `http://localhost:8080`. Envie os corpos com `Content-Type: application/json`.
+
+### 1. Crie uma conta e faça login
+
+Envie `POST /api/auth/register` com nome, e-mail único e senha de 8 a 128 caracteres.
 
 ```json
-{"name":"Ana","email":"ana@example.org","password":"exemplo-local-123"}
+{
+  "name": "Clara",
+  "email": "clara@example.org",
+  "password": "exemplo-local-123"
+}
 ```
 
-Para entrar, envie `email` e `password` para `POST /api/auth/login`. O login por usuário fixo foi removido. Todos os usuários autenticados podem consultar e modificar o mesmo catálogo.
+O cadastro retorna `201` com o ID, o nome e o e-mail. Para obter o token, envie `POST /api/auth/login`.
 
-## Exemplo no PowerShell
-
-Com a aplicação em execução, abra outro terminal. Se a conta já existir, pule a chamada de cadastro.
-
-```powershell
-$api = 'http://localhost:8080/api'
-$credential = Get-Credential -UserName 'ana@example.org' -Message 'Informe uma senha de 8 a 128 caracteres'
-$data = @{email=$credential.UserName; password=$credential.GetNetworkCredential().Password}
-$login = $data | ConvertTo-Json
-$data.name = 'Ana'
-Invoke-RestMethod "$api/auth/register" -Method Post -ContentType application/json -Body ($data | ConvertTo-Json)
-$token = Invoke-RestMethod "$api/auth/login" -Method Post -ContentType application/json -Body $login
-$headers = @{Authorization="Bearer $($token.accessToken)"}
-$author = '{"name":"Ana","country":"Chile","birthDate":"1985-07-03"}'
-$a = Invoke-RestMethod "$api/authors" -Method Post -Headers $headers -ContentType application/json -Body $author
-$work = @{details=@{name='Lua'; exhibitionDate='2025-03-01'}; authorIds=@($a.id)} | ConvertTo-Json
-Invoke-RestMethod "$api/works" -Method Post -Headers $headers -ContentType application/json -Body $work
-Invoke-RestMethod "$api/works" -Headers $headers
+```json
+{
+  "email": "clara@example.org",
+  "password": "exemplo-local-123"
+}
 ```
 
-## Contrato HTTP
+Copie o valor de `accessToken` da resposta e use o cabeçalho abaixo em todas as chamadas de autores e obras. O token vale por uma hora. Quando expirar, faça login novamente.
 
-`POST /api/auth/login` retorna `accessToken` válido por uma hora. Envie `Authorization: Bearer <token>` nas rotas do catálogo.
+```http
+Authorization: Bearer <accessToken>
+```
+
+### 2. Cadastre os autores
+
+Faça duas chamadas a `POST /api/authors`, uma para cada pessoa.
+
+```json
+{
+  "name": "Ana Costa",
+  "sex": "F",
+  "email": "ana@example.org",
+  "birthDate": "1985-07-03",
+  "country": "Brasil",
+  "cpf": "529.982.247-25"
+}
+```
+
+```json
+{
+  "name": "Tomás Ríos",
+  "country": "Chile"
+}
+```
+
+Guarde o `id` de cada resposta. Os exemplos usam `1` para Ana e `2` para Tomás. Substitua esses valores pelos IDs que a API devolver.
+
+Nome e país são obrigatórios. Para Brasil, Brazil, BR ou BRA, o CPF também é obrigatório. A API aceita CPF com ou sem máscara e verifica os dígitos. CPF e e-mail, quando informados, devem ser únicos entre os autores. O e-mail passa por validação e é salvo em minúsculas. A data de nascimento precisa ser anterior ao dia atual.
+
+### 3. Registre uma obra em coautoria
+
+Envie `POST /api/works`. Os dados da obra ficam em `details` e os IDs dos autores ficam em `authorIds`.
+
+```json
+{
+  "details": {
+    "name": "Maré baixa",
+    "description": "Ensaio fotográfico sobre a Baía de Todos-os-Santos.",
+    "exhibitionDate": "2025-03-01"
+  },
+  "authorIds": [1, 2]
+}
+```
+
+A obra precisa de nome, ao menos um autor cadastrado e uma data de publicação (`publicationDate`) ou exposição (`exhibitionDate`). É possível informar ambas. A descrição é opcional e aceita até 240 caracteres.
+
+A resposta `201` inclui o ID da obra. Use esse valor em `GET /api/works/{id}` para conferir a ficha e os dois vínculos.
+
+### 4. Corrija a autoria ou exclua um cadastro
+
+Se apenas Ana assina a obra, envie `PUT /api/works/{id}` com o mesmo corpo do cadastro e altere `authorIds` para `[1]`. **O PUT substitui os dados do cadastro.** Reenvie os campos que quiser manter, inclusive a lista completa de autores.
+
+Tentar excluir Tomás enquanto ele ainda estiver vinculado a uma obra retorna `409`. Depois de remover o último vínculo, `DELETE /api/authors/2` retorna `204`. Excluir uma obra também remove seus vínculos e preserva os autores.
+
+## Rotas do catálogo
 
 | Operação | Autores | Obras | Sucesso |
 | --- | --- | --- | --- |
@@ -52,41 +107,17 @@ Invoke-RestMethod "$api/works" -Headers $headers
 | Substituir | PUT /api/authors/{id} | PUT /api/works/{id} | 200 |
 | Excluir | DELETE /api/authors/{id} | DELETE /api/works/{id} | 204 |
 
-POST e PUT recebem o mesmo formato. As respostas de consulta e gravação contêm `id` e `details`. Obras também retornam `authorIds`.
+Para autores, envie os campos diretamente no corpo do POST ou PUT. Na resposta, a API agrupa esses campos em `details`, ao lado de `id`. Para obras, a resposta inclui também `authorIds`.
 
-### Autor
+| Código | O que conferir |
+| --- | --- |
+| 400 | Campos obrigatórios, datas, e-mail, CPF e tamanho dos textos. |
+| 401 | Credenciais de login ou token ausente, inválido ou expirado. |
+| 404 | ID do recurso solicitado ou de algum autor informado na obra. |
+| 409 | E-mail ou CPF repetido, ou tentativa de excluir um autor vinculado. |
 
-```json
-{
-  "name": "Ana",
-  "sex": "F",
-  "email": "ana@example.org",
-  "birthDate": "1985-07-03",
-  "country": "Brasil",
-  "cpf": "529.982.247-25"
-}
-```
+## Desenvolvimento
 
-Nome e país são obrigatórios. Brasil, Brazil, BR e BRA exigem CPF, independentemente de maiúsculas. O CPF deve ser válido e único, com ou sem máscara. O e-mail é opcional, validado e único após conversão para minúsculas. A data de nascimento deve ser anterior a hoje.
+Os testes unitários usam JUnit 5 e Mockito. O teste de integração sobe a API em uma porta aleatória e percorre o fluxo de autenticação e manutenção do catálogo com H2.
 
-### Obra
-
-```json
-{
-  "details": {
-    "name": "Lua",
-    "description": "Fotografias",
-    "publicationDate": "2024-01-01",
-    "exhibitionDate": null
-  },
-  "authorIds": [1, 2]
-}
-```
-
-Informe nome, uma ou ambas as datas e pelo menos um autor existente. A descrição aceita até 240 caracteres. PUT substitui a lista de vínculos. Excluir uma obra preserva seus autores.
-
-Erros comuns incluem 400 para dados inválidos, 401 para credenciais ou token inválidos, 404 para IDs inexistentes e 409 para duplicidade ou exclusão de autor vinculado. Para remover o autor, primeiro atualize ou exclua as obras relacionadas.
-
-## Testes
-
-Execute `.\mvnw.cmd test` ou `sh mvnw test`. Os testes unitários usam JUnit 5 e Mockito. O teste de integração inicia um servidor em porta aleatória com senha de teste e exercita as rotas contra H2.
+O [contexto do projeto usuario](docs/contexto-usuario.md) registra a organização dos pacotes e as decisões de implementação que orientam a manutenção desta API.
