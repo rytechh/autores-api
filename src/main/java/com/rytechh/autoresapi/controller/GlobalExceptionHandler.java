@@ -9,6 +9,11 @@ import static org.springframework.http.HttpStatus.*;
 
 @RestControllerAdvice
 class GlobalExceptionHandler {
+    @ExceptionHandler(ResourceNotFoundException.class)
+    ProblemDetail missing(ResourceNotFoundException ex) {
+        return ProblemDetail.forStatusAndDetail(NOT_FOUND, ex.getMessage());
+    }
+
     @ExceptionHandler(UnauthorizedException.class)
     ProblemDetail unauthorized(UnauthorizedException ex) {
         return ProblemDetail.forStatusAndDetail(UNAUTHORIZED, ex.getMessage());

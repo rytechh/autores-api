@@ -2,7 +2,11 @@ package com.rytechh.autoresapi.business;
 
 import com.rytechh.autoresapi.infrastructure.*;
 import org.junit.jupiter.api.*;
-import org.springframework.web.server.ResponseStatusException;
+import com.rytechh.autoresapi.business.dto.in.AuthorRequest;
+import com.rytechh.autoresapi.business.dto.out.AuthorResponse;
+import com.rytechh.autoresapi.business.converter.AuthorConverter;
+import com.rytechh.autoresapi.infrastructure.exceptions.*;
+import org.mapstruct.factory.Mappers;
 import java.time.LocalDate;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -11,9 +15,9 @@ import static org.mockito.Mockito.*;
 class AuthorServiceTest {
     private final AuthorRepository authors = mock(AuthorRepository.class);
     private final WorkRepository works = mock(WorkRepository.class);
-    private final AuthorService service = new AuthorService(authors, works);
+    private final AuthorService service = new AuthorService(authors, works, Mappers.getMapper(AuthorConverter.class));
     private final Author entity = new Author();
-    private final Author.Details details = new Author.Details("Example", null, null, null, "Chile", null);
+    private final AuthorRequest request = new AuthorRequest("Example", null, null, null, "Chile", null);
 
     @BeforeEach
     void prepare() {
@@ -23,7 +27,7 @@ class AuthorServiceTest {
 
     @Test
     void creates() {
-        assertEquals(details, service.save(null, details).details());
+        assertEquals("Example", service.save(null, request).details().name());
         verify(authors).saveAndFlush(any(Author.class));
     }
 
@@ -31,13 +35,13 @@ class AuthorServiceTest {
     void readsAndLists() {
         when(authors.findAll()).thenReturn(List.of(entity));
         assertEquals(List.of(service.get(1L)), service.list());
-        assertThrows(ResponseStatusException.class, () -> service.get(2L));
+        assertThrows(ResourceNotFoundException.class, () -> service.get(2L));
     }
 
     @Test
     void updatesExistingEntity() {
-        service.save(1L, details);
-        assertEquals(details, entity.details());
+        service.save(1L, request);
+        assertEquals("Example", entity.getDetails().name());
         verify(authors).saveAndFlush(entity);
     }
 
@@ -50,7 +54,7 @@ class AuthorServiceTest {
     @Test
     void rejectsDeletionOfLinkedAuthor() {
         when(works.existsByAuthors_Id(1L)).thenReturn(true);
-        assertThrows(ResponseStatusException.class, () -> service.delete(1L));
+        assertThrows(ConflictException.class, () -> service.delete(1L));
         verify(authors, never()).delete(any(Author.class));
     }
 }

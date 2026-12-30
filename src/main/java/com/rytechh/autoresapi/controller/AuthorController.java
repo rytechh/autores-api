@@ -1,8 +1,8 @@
 package com.rytechh.autoresapi.controller;
 
 import com.rytechh.autoresapi.business.AuthorService;
-import com.rytechh.autoresapi.business.AuthorService.View;
-import com.rytechh.autoresapi.infrastructure.Author;
+import com.rytechh.autoresapi.business.dto.in.AuthorRequest;
+import com.rytechh.autoresapi.business.dto.out.AuthorResponse;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 import java.util.*;
@@ -18,23 +18,23 @@ public class AuthorController {
     }
 
     @GetMapping
-    public List<View> list() {
+    public List<AuthorResponse> list() {
         return service.list();
     }
 
     @GetMapping("/{id}")
-    public View get(@PathVariable Long id) {
+    public AuthorResponse get(@PathVariable Long id) {
         return service.get(id);
     }
 
     @PostMapping
     @ResponseStatus(CREATED)
-    public View create(@Valid @RequestBody Author.Details body) {
+    public AuthorResponse create(@Valid @RequestBody AuthorRequest body) {
         return service.save(null, body);
     }
 
     @PutMapping("/{id}")
-    public View update(@PathVariable Long id, @Valid @RequestBody Author.Details body) {
+    public AuthorResponse update(@PathVariable Long id, @Valid @RequestBody AuthorRequest body) {
         return service.save(id, body);
     }
 

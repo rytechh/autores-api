@@ -1,10 +1,9 @@
 package com.rytechh.autoresapi.controller;
 
 import com.rytechh.autoresapi.business.WorkService;
-import com.rytechh.autoresapi.business.WorkService.View;
-import com.rytechh.autoresapi.infrastructure.Work;
+import com.rytechh.autoresapi.business.dto.in.WorkRequest;
+import com.rytechh.autoresapi.business.dto.out.WorkResponse;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.*;
 import org.springframework.web.bind.annotation.*;
 import java.util.*;
 import static org.springframework.http.HttpStatus.*;
@@ -18,27 +17,25 @@ public class WorkController {
         this.service = service;
     }
 
-    public record Request(@NotNull @Valid Work.Details details, @NotEmpty Set<@NotNull @Positive Long> authorIds) {}
-
     @GetMapping
-    public List<View> list() {
+    public List<WorkResponse> list() {
         return service.list();
     }
 
     @GetMapping("/{id}")
-    public View get(@PathVariable Long id) {
+    public WorkResponse get(@PathVariable Long id) {
         return service.get(id);
     }
 
     @PostMapping
     @ResponseStatus(CREATED)
-    public View create(@Valid @RequestBody Request body) {
-        return service.save(null, body.details(), body.authorIds());
+    public WorkResponse create(@Valid @RequestBody WorkRequest body) {
+        return service.save(null, body);
     }
 
     @PutMapping("/{id}")
-    public View update(@PathVariable Long id, @Valid @RequestBody Request body) {
-        return service.save(id, body.details(), body.authorIds());
+    public WorkResponse update(@PathVariable Long id, @Valid @RequestBody WorkRequest body) {
+        return service.save(id, body);
     }
 
     @DeleteMapping("/{id}")

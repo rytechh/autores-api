@@ -1,5 +1,6 @@
 package com.rytechh.autoresapi.business;
 
+import com.rytechh.autoresapi.business.converter.UserConverter;
 import com.rytechh.autoresapi.business.dto.in.*;
 import com.rytechh.autoresapi.business.dto.out.*;
 import com.rytechh.autoresapi.infrastructure.*;
@@ -18,7 +19,11 @@ public class UserService {
     private final AuthenticationManager authentication;
     private final JwtUtil jwt;
 
-    public UserService(UserRepository users, PasswordEncoder passwords, AuthenticationManager authentication, JwtUtil jwt) {
+    private final UserConverter converter;
+
+    public UserService(UserRepository users, PasswordEncoder passwords,
+                       AuthenticationManager authentication, JwtUtil jwt, UserConverter converter) {
+        this.converter = converter;
         this.users = users;
         this.passwords = passwords;
         this.authentication = authentication;
@@ -29,7 +34,7 @@ public class UserService {
         UserAccount account = new UserAccount(request.name().strip(), request.email(), passwords.encode(request.password()));
         try {
             UserAccount saved = users.saveAndFlush(account);
-            return new UserResponse(saved.getId(), saved.getName(), saved.getEmail());
+            return converter.toResponse(saved);
         } catch (DataIntegrityViolationException ex) {
             throw new ConflictException("Email already registered");
         }

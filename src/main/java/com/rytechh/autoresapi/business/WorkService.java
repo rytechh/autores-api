@@ -3,9 +3,11 @@ package com.rytechh.autoresapi.business;
 import com.rytechh.autoresapi.infrastructure.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import com.rytechh.autoresapi.business.dto.in.WorkRequest;
+import com.rytechh.autoresapi.business.dto.out.WorkResponse;
+import com.rytechh.autoresapi.business.converter.WorkConverter;
+import com.rytechh.autoresapi.infrastructure.exceptions.*;
 import java.util.*;
-import static org.springframework.http.HttpStatus.*;
 
 @Service
 @Transactional(readOnly = true)
@@ -13,44 +15,41 @@ public class WorkService {
     private final WorkRepository works;
     private final AuthorRepository authors;
 
-    public WorkService(AuthorRepository authors, WorkRepository works) {
+    private final WorkConverter converter;
+
+    public WorkService(AuthorRepository authors, WorkRepository works, WorkConverter converter) {
+        this.converter = converter;
         this.authors = authors;
         this.works = works;
     }
 
-    public record View(Long id, Work.Details details, Set<Long> authorIds) {
-        static View from(Work entity) {
-            return new View(entity.id(), entity.details(),
-                    entity.authors().stream().map(Author::id).collect(java.util.stream.Collectors.toSet()));
-        }
-    }
-
     private Work find(Long id) {
-        return works.findById(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Work not found"));
+        return works.findById(id).orElseThrow(() -> new ResourceNotFoundException("Work not found"));
     }
 
-    public View get(Long id) {
-        return View.from(find(id));
+    public WorkResponse get(Long id) {
+        return converter.toResponse(find(id));
     }
 
-    public List<View> list() {
-        return works.findAll().stream().map(View::from).toList();
+    public List<WorkResponse> list() {
+        return works.findAll().stream().map(converter::toResponse).toList();
     }
 
     @Transactional
-    public View save(Long id, Work.Details details, Set<Long> authorIds) {
-        var entity = id == null ? new Work() : find(id);
-        var linked = authors.findAllById(authorIds);
+    public WorkResponse save(Long id, WorkRequest request) {
+        Work entity = id == null ? new Work() : find(id);
+        Set<Long> authorIds = request.authorIds();
+        List<Author> linked = authors.findAllById(authorIds);
         if (linked.size() != authorIds.size()) {
-            throw new ResponseStatusException(NOT_FOUND, "Author not found");
+            throw new ResourceNotFoundException("Author not found");
         }
-        entity.update(details, linked);
-        return View.from(works.saveAndFlush(entity));
+        converter.update(request, linked, entity);
+        return converter.toResponse(works.saveAndFlush(entity));
     }
 
     @Transactional
     public void delete(Long id) {
-        var entity = find(id);
+        Work entity = find(id);
         works.delete(entity);
     }
 }

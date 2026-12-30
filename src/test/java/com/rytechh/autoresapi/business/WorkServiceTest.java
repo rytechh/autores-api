@@ -2,7 +2,11 @@ package com.rytechh.autoresapi.business;
 
 import com.rytechh.autoresapi.infrastructure.*;
 import org.junit.jupiter.api.*;
-import org.springframework.web.server.ResponseStatusException;
+import com.rytechh.autoresapi.business.dto.in.WorkRequest;
+import com.rytechh.autoresapi.business.dto.out.WorkResponse;
+import com.rytechh.autoresapi.business.converter.WorkConverter;
+import com.rytechh.autoresapi.infrastructure.exceptions.*;
+import org.mapstruct.factory.Mappers;
 import java.time.LocalDate;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -11,9 +15,10 @@ import static org.mockito.Mockito.*;
 class WorkServiceTest {
     private final AuthorRepository authors = mock(AuthorRepository.class);
     private final WorkRepository works = mock(WorkRepository.class);
-    private final WorkService service = new WorkService(authors, works);
+    private final WorkService service = new WorkService(authors, works, Mappers.getMapper(WorkConverter.class));
     private final Work entity = new Work();
-    private final Work.Details details = new Work.Details("Example", null, LocalDate.now(), null);
+    private final WorkRequest request = new WorkRequest(
+            new WorkRequest.Details("Example", null, LocalDate.now(), null), Set.of(1L));
 
     @BeforeEach
     void prepare() {
@@ -24,7 +29,7 @@ class WorkServiceTest {
 
     @Test
     void creates() {
-        assertEquals(details, service.save(null, details, Set.of(1L)).details());
+        assertEquals("Example", service.save(null, request).details().name());
         verify(works).saveAndFlush(any(Work.class));
     }
 
@@ -32,13 +37,13 @@ class WorkServiceTest {
     void readsAndLists() {
         when(works.findAll()).thenReturn(List.of(entity));
         assertEquals(List.of(service.get(1L)), service.list());
-        assertThrows(ResponseStatusException.class, () -> service.get(2L));
+        assertThrows(ResourceNotFoundException.class, () -> service.get(2L));
     }
 
     @Test
     void updatesExistingEntity() {
-        service.save(1L, details, Set.of(1L));
-        assertEquals(details, entity.details());
+        service.save(1L, request);
+        assertEquals("Example", entity.getDetails().name());
         verify(works).saveAndFlush(entity);
     }
 
@@ -50,7 +55,7 @@ class WorkServiceTest {
 
     @Test
     void rejectsMissingAuthor() {
-        assertThrows(ResponseStatusException.class, () -> service.save(null, details, Set.of(2L)));
+        assertThrows(ResourceNotFoundException.class, () -> service.save(null, new WorkRequest(request.details(), Set.of(2L))));
         verify(works, never()).saveAndFlush(any());
     }
 }
